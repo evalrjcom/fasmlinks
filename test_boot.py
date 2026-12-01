@@ -18,10 +18,10 @@ with tempfile.TemporaryDirectory() as tmp:
             deadline = time.monotonic() + 120
             while time.monotonic() < deadline:
                 data = log.read_bytes() if log.exists() else b""
-                if b"TEXTOS TLS SELFTEST FAIL" in data or b"TEXTOS STREAM SELFTEST FAIL" in data:
+                if any(marker in data for marker in (b"TEXTOS TLS SELFTEST FAIL", b"TEXTOS STREAM SELFTEST FAIL", b"TEXTOS ICMP SELFTEST FAIL")):
                     raise SystemExit("FAIL: guest BearSSL and stream self-tests")
-                if b"TEXTOS TLS SELFTEST PASS" in data and b"TEXTOS STREAM SELFTEST PASS" in data:
-                    print("PASS: real-mode loader, protected-mode kernel and guest BearSSL self-test")
+                if all(marker in data for marker in (b"TEXTOS TLS SELFTEST PASS", b"TEXTOS STREAM SELFTEST PASS", b"TEXTOS ICMP SELFTEST PASS")):
+                    print("PASS: real-mode loader, protected-mode kernel, BearSSL, stream and ICMP checksum self-tests")
                     break
                 if proc.poll() is not None:
                     raise SystemExit(f"FAIL: QEMU exited early ({proc.returncode}), log={data!r}")
