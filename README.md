@@ -134,3 +134,9 @@ F2 HTTP(S) URL editor, F3 DuckDuckGo Lite GET query (bounded alphanumeric search
 ## 0.9.3
 
 Browser mode is the default, with separate F10 diagnostics mode and F12 automatic tests. Browser chrome hides network counters and legacy diagnostic shortcuts. F2 URL, F3 search, F4 back, F5 reload, F11 link selector, H home, F1 help; arrows/page keys scroll. Renderer collapses nbsp and suppresses select-option lists, colors recognized link text, and clears stale test footer. F10 toggles back after tests finish. General forms, mouse support, complete Links compatibility, automatic redirects and longer URL support remain outstanding. Runtime verification pending.
+
+### Maintenance candidate — 2026-12-01
+
+- Reject invalid incoming ICMP echo checksums before constructing a reply.
+- Add guest checksum fixtures for valid even/odd lengths and a corrupted odd payload; require their PASS marker in QEMU boot CI.
+- No changes to DHCP, TCP, TLS or NE2000 DMA behavior. Live packet injection remains unverified. Related to #5.

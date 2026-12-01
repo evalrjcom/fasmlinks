@@ -31,6 +31,7 @@ start:
  jmp .tls_marker
 .tls_marker_done:
  call stream_selftest
+ call icmp_selftest ; FIX: test checksum validation without a NIC
  call net_probe
  ; NEW: start DHCP automatically after NIC initialization.
  call dhcp_clock_init

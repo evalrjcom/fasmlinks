@@ -219,6 +219,13 @@ icmp_receive:
  jb .end
  cmp ecx,1480
  ja .end
+ ; FIX: reject corrupted ICMP before copying or replying. Preserve packet length.
+ push ecx
+ sub ecx,20
+ mov esi,net_rx_buffer+34
+ call icmp_checksum_valid
+ pop ecx
+ jc .end
  mov [ip_len],cx
  ; Copy Ethernet and IP packet (no options supported).
  lea esi,[net_rx_buffer]
@@ -254,6 +261,52 @@ icmp_receive:
  inc dword [icmp_replies]
 .end:
  ret
+
+; FIX: shared validation routine, also exercised by the boot fixture.
+; ESI = ICMP bytes, ECX = length; CF set on invalid checksum.
+icmp_checksum_valid:
+ call checksum
+ test ax,ax
+ jnz .bad
+ clc
+ ret
+.bad:
+ stc
+ ret
+
+; FIX: guest regression tests exercise even and odd payload lengths and corruption.
+icmp_selftest:
+ pushad
+ mov esi,icmp_fixture_even
+ mov ecx,8
+ call icmp_checksum_valid
+ jc .fail
+ mov esi,icmp_fixture_odd
+ mov ecx,9
+ call icmp_checksum_valid
+ jc .fail
+ mov esi,icmp_fixture_bad
+ mov ecx,9
+ call icmp_checksum_valid
+ jnc .fail
+ mov esi,icmp_test_pass
+ jmp .emit
+.fail:
+ mov esi,icmp_test_fail
+.emit:
+ lodsb
+ test al,al
+ jz .done
+ out 0e9h,al
+ jmp .emit
+.done:
+ popad
+ ret
+icmp_fixture_even db 8,0,0f7h,0ffh,0,0,0,0
+icmp_fixture_odd db 8,0,0b6h,0ffh,0,0,0,0,41h
+icmp_fixture_bad db 8,0,0b6h,0ffh,0,0,0,0,42h
+icmp_test_pass db 'TEXTOS ICMP SELFTEST PASS',10,0
+icmp_test_fail db 'TEXTOS ICMP SELFTEST FAIL',10,0
 
 ; One's-complement checksum: ESI bytes, ECX length; return AX ready to store.
 checksum:
