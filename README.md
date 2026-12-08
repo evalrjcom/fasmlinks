@@ -134,3 +134,6 @@ F2 HTTP(S) URL editor, F3 DuckDuckGo Lite GET query (bounded alphanumeric search
 ## 0.9.3
 
 Browser mode is the default, with separate F10 diagnostics mode and F12 automatic tests. Browser chrome hides network counters and legacy diagnostic shortcuts. F2 URL, F3 search, F4 back, F5 reload, F11 link selector, H home, F1 help; arrows/page keys scroll. Renderer collapses nbsp and suppresses select-option lists, colors recognized link text, and clears stale test footer. F10 toggles back after tests finish. General forms, mouse support, complete Links compatibility, automatic redirects and longer URL support remain outstanding. Runtime verification pending.
+
+### 2026-12-08 NE2000 defensive maintenance
+Validate BNRY and CURR against configured ring [0x46,0x80) before any receive DMA. Invalid pointers disable software networking until reboot rather than deriving an unsafe DMA address or boundary. Six guest fixtures cover both valid endpoints and invalid lower/upper values for each pointer. QEMU boot test requires the marker; actual NIC fault injection and live v86 remain unverified. DMA completion and recovery remain separate work.
