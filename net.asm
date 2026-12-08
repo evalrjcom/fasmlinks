@@ -187,6 +187,10 @@ ne_poll:
  call ne_out
  mov bl,3
  call ne_in
+ ; FIX: validate both ring pointers before deriving any DMA address.
+ mov ah,[net_current]
+ call ne_ring_valid
+ jc .invalid_ring
  inc al
  cmp al,0x80
  jb .page_ok
@@ -267,6 +271,12 @@ ne_poll:
  call ip_receive
  popad
  jmp .advance
+.invalid_ring:
+ ; FIX: fail closed on invalid hardware pointers; do not trust CURR for recovery.
+ inc dword [net_rx_errors]
+ mov byte [net_present],0
+ mov dword [net_message],net_ring_fail
+ ret
 .recover:
  inc dword [net_rx_errors]
  mov al,[net_current]
@@ -283,6 +293,58 @@ ne_poll:
 .done:
  ret
 
+ ; AL=BNRY, AH=CURR; preserve both registers, CF indicates invalid range.
+ne_ring_valid:
+ cmp al,46h
+ jb .bad
+ cmp al,80h
+ jae .bad
+ cmp ah,46h
+ jb .bad
+ cmp ah,80h
+ jae .bad
+ clc
+ ret
+.bad:
+ stc
+ ret
+; FIX: exercise actual validation routine with valid edges and invalid pointers.
+ne_ring_selftest:
+ pushad
+ mov ax,7f46h
+ call ne_ring_valid
+ jc .fail
+ mov ax,467fh
+ call ne_ring_valid
+ jc .fail
+ mov ax,4745h
+ call ne_ring_valid
+ jnc .fail
+ mov ax,4780h
+ call ne_ring_valid
+ jnc .fail
+ mov ax,4546h
+ call ne_ring_valid
+ jnc .fail
+ mov ax,8046h
+ call ne_ring_valid
+ jnc .fail
+ mov esi,ne_ring_pass
+ jmp .emit
+.fail:
+ mov esi,ne_ring_bad
+.emit:
+ lodsb
+ test al,al
+ jz .done
+ out 0e9h,al
+ jmp .emit
+.done:
+ popad
+ ret
+ne_ring_pass db 'TEXTOS RING SELFTEST PASS',10,0
+ne_ring_bad db 'TEXTOS RING SELFTEST FAIL',10,0
+net_ring_fail db 'Invalid NE2000 ring pointer; networking disabled until reboot.',10,0
 net_present db 0
 net_port dw 0 ; FIX: no default port before PCI discovery
 net_message dd net_missing
