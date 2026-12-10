@@ -134,3 +134,7 @@ F2 HTTP(S) URL editor, F3 DuckDuckGo Lite GET query (bounded alphanumeric search
 ## 0.9.3
 
 Browser mode is the default, with separate F10 diagnostics mode and F12 automatic tests. Browser chrome hides network counters and legacy diagnostic shortcuts. F2 URL, F3 search, F4 back, F5 reload, F11 link selector, H home, F1 help; arrows/page keys scroll. Renderer collapses nbsp and suppresses select-option lists, colors recognized link text, and clears stale test footer. F10 toggles back after tests finish. General forms, mouse support, complete Links compatibility, automatic redirects and longer URL support remain outstanding. Runtime verification pending.
+
+## 0.9.4 audit candidate
+
+Browser response ownership is separated from diagnostic captures; F10 preserves in-flight navigation; F12 and diagnostic network actions invalidate the browser document without erasing its reload URL. Failed loads show an explicit failure screen. Reload preserves the previous URL; hostname case normalization and URL bounds checks; TLS FIN state preserved. QEMU requires a new guest browser state regression test. This does not validate complete HTTP framing, TLS shutdown, interactive navigation or certificate negative cases. See AUDIT.md.

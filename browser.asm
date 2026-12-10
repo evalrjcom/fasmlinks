@@ -2,6 +2,7 @@
 ; Syntax: IPv4/path, optional http:// prefix. Port 80 only.
 ; DNS and HTTPS are not silently substituted.
 url_open:
+ mov byte [nav_no_history],0
  mov byte [nav_search],0
  mov byte [url_editing],1
  mov byte [url_shift],0
@@ -86,6 +87,8 @@ url_key:
  mov byte [url_shift],0
  jmp main
 .escape:
+ mov byte [nav_no_history],0
+ mov byte [nav_search],0
  mov byte [url_editing],0
  jmp home
 url_draw:
@@ -113,18 +116,34 @@ url_submit:
  ; Parse exactly four decimal octets; no overflow, signs or empty fields.
  mov byte [url_https],0
  mov esi,url_input
+ ; FIX: do not inspect stale bytes beyond a short NUL-terminated URL.
+ cmp byte [url_len],0
+ je .bad
+ cmp byte [url_len],72
+ ja .bad
+ movzx ecx,byte [url_len]
+ cmp byte [url_input+ecx],0
+ jne .bad
+ cmp ecx,4
+ jb .parse
  cmp dword [esi],70747468h
  jne .parse
+ cmp ecx,5
+ jb .parse
  cmp byte [esi+4],'s'
  jne .http_prefix
+ cmp ecx,9
+ jb .parse
  cmp word [esi+5],2f3ah
- jne .bad
+ jne .parse
  cmp byte [esi+7],'/'
- jne .bad
+ jne .parse
  mov byte [url_https],1
  add esi,8
  jmp .parse
 .http_prefix:
+ cmp ecx,8
+ jb .parse
  cmp word [esi+4],2f3ah
  jne .parse
  cmp byte [esi+6],'/'
@@ -140,6 +159,14 @@ url_submit:
  jz .scanned
  cmp al,'/'
  je .scanned
+ ; FIX: DNS names are case insensitive; leave URL path case untouched.
+ cmp al,'A'
+ jb .lower_checked
+ cmp al,'Z'
+ ja .lower_checked
+ or al,20h
+ mov [edx],al
+.lower_checked:
  cmp al,'a'
  jb .scan_next
  cmp al,'z'
@@ -190,6 +217,21 @@ url_submit:
  jne .bad
 .path_ok:
  mov [url_path],esi
+ ; Reject control bytes and fragment markers regardless of input source.
+ mov edx,esi
+.path_check:
+ mov al,[edx]
+ test al,al
+ jz .path_checked
+ cmp al,33
+ jb .bad
+ cmp al,126
+ ja .bad
+ cmp al,'#'
+ je .bad
+ inc edx
+ jmp .path_check
+.path_checked:
  cmp byte [url_is_name],1
  je .network_checks
  cmp byte [url_https],1
@@ -282,12 +324,15 @@ url_submit:
  call tcp_syn_probe
  jmp nav_loading
 .bad:
+ mov byte [nav_no_history],0
  mov esi,url_bad
  jmp url_draw
 .not_ready:
+ mov byte [nav_no_history],0
  mov esi,url_not_ready
  jmp url_draw
 .busy:
+ mov byte [nav_no_history],0
  mov esi,url_busy
  jmp url_draw
 

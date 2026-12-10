@@ -31,6 +31,7 @@ start:
  jmp .tls_marker
 .tls_marker_done:
  call stream_selftest
+ call browser_selftest
  call net_probe
  ; NEW: start DHCP automatically after NIC initialization.
  call dhcp_clock_init
@@ -75,6 +76,7 @@ main:
  je nav_link_key
  cmp byte [diagnostic_mode],0
  je browser_keys
+ ; FIX: diagnostic mode only; browser requests return via F10.
  cmp al,3dh
  je nav_search_open
  cmp al,3eh
@@ -92,11 +94,11 @@ main:
  cmp al,0x3b
  je http_summary
  cmp al,0x40
- je stream_probe_open
+ je diag_http_start
  cmp al,0x41
- je tls_probe_open
+ je diag_tls_start
  cmp al,0x42
- je port443_open
+ je diag_port_start
  cmp al,0x43
  je port443_info
  cmp al,0x02
@@ -114,7 +116,7 @@ main:
  cmp al,0x08
  je http_view
  cmp al,0x09
- je dns_open
+ je diag_dns_start
  cmp al,0x22
  je dns_detail
  cmp al,0x0a
@@ -203,9 +205,11 @@ arp_test:
  call arp_gateway
  jmp arp_detail
 dhcp_test:
+ call nav_invalidate
  call dhcp_discover
  jmp diagnostics
 syn_test:
+ call nav_invalidate
  call tls_cancel
  ; FIX: manual HTTP test cancels pending DNS; do not mix connection tuples.
  cmp byte [dhcp_state],3
@@ -896,7 +900,7 @@ print:
  jmp .next
 .done:
  ret
-header db 'FASM TEXTOS 0.9.3 |  32-bit protected mode',0
+header db 'FASM TEXTOS 0.9.4 |  32-bit protected mode',0
 menu db '1 Home 2 Sites 3 About 4 DHCP 5 TCP 6 ARP 7 Raw 8 DNS 9 Text',0
 footer db 'F2 URL F3 Search F4 Back F5 Reload F11 Links F12 Tests F1 Status 9 Text',0
 http_empty_msg db 10,'No HTTP response captured. Press C, then 5 for status and 7 to refresh.',0
@@ -968,7 +972,7 @@ tx_text db 'Diagnostic Ethernet frame queued for transmission.',0
 rx_text db 'Receive ring polled. Counters are internal (no HTTP yet).',0
 home_text db 'HOME  |  DuckDuckGo search',10,10,'https://lite.duckduckgo.com/lite/',10,10,'Search is not connected yet.',0
 sites_text db 'TEXT-FRIENDLY WEBSITES',10,10,'https://lite.duckduckgo.com/lite/',10,'https://www.wikipedia.org/',10,'https://www.gutenberg.org/',10,'https://text.npr.org/',10,'https://info.cern.ch/',10,'https://example.com/',0
-about_text db 'FASM TextOS 0.9.3 - RX validation and DHCP trace',10,10,'Experimental DNS A lookup and HTTP; no TLS yet.',0
+about_text db 'FASM TextOS 0.9.4 - RX validation and DHCP trace',10,10,'Experimental DNS A lookup and HTTP; no TLS yet.',0
 
 include 'net.asm'
 include 'ip.asm'

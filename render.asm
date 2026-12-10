@@ -14,6 +14,8 @@ text_page_down:
 text_view:
  cmp byte [diagnostic_mode],1
  je .keep_diag
+ cmp byte [nav_page_valid],1
+ jne nav_failed_screen
  call browser_chrome
 .keep_diag:
  mov edi,0xb8000+160*4
@@ -24,6 +26,10 @@ text_view:
  mov esi,nav_address_label
  call print
  mov esi,nav_current
+ cmp byte [nav_page_valid],1
+ je .address
+ mov esi,render_diag_capture
+.address:
  call print
  mov byte [nav_view],1
  mov dword [nav_link_count],0
@@ -312,7 +318,10 @@ text_view:
  call render_flush
  mov eax,[nav_link_count]
  push eax
+ cmp byte [nav_page_valid],1
+ jne .skip_capture
  call nav_capture_link
+.skip_capture:
  pop eax
  cmp eax,[nav_link_count]
  je .not_anchor
@@ -452,3 +461,5 @@ render_closing db 0
 render_more db 0
 render_tag rb 16
 render_word rb 80
+
+render_diag_capture db '[diagnostic capture]',0

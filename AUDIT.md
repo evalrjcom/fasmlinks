@@ -48,3 +48,7 @@ Repository `evalrjcom/fasmlinks` initially contained only `README.md` and no sou
 | VGA overflow / footer clearing | Bound print and preserve footer when clearing views |
 
 Remaining: reliable general TCP including send window, congestion control, FIN and out-of-order handling; lease renewal/rebinding and reliable monotonic time; HTTP framing/chunking/compression; robust HTML parsing, links and forms; real TLS transport with CSPRNG, trust anchors, hostname/time validation; malformed-input tests for assembly routines. Current BearSSL self-test uses offline fixtures only. Build and QEMU smoke test required; v86 network regression is not covered by CI.
+
+## 0.9.4 browser-state audit
+
+Baseline 5a15a57. Separate ICMP and NE2000 maintenance branches are not merged here. Findings: shared capture could mislabel test response with previous browser URL; mode switch discarded in-flight navigation; reload destroyed back history; completion could replace editor; silent failure left loading screen; short URL prefix checks could read stale bytes; uppercase hostnames rejected; TLS cancel overwrote FIN state. Inline FIX comments explain repairs. New QEMU browser-state fixture checks reload history and invalidation. Remaining: complete HTTP framing and truncation detection, secure entropy verification, CA bundle reproducibility, TLS close_notify, general TCP, DHCP renewal, URL resolution, forms, long links, input/UI fuzzing and v86 tests. No claim of complete security or exhaustive correctness.

@@ -198,7 +198,7 @@ tls_poll:
  xor edx,edx
  call tls_call
  test eax,eax
- jz .done
+ jz .receive_idle
  mov ecx,HTTP_CAPACITY
  sub ecx,[http_stored]
  cmp eax,ecx
@@ -255,9 +255,9 @@ tls_cancel:
  xor ecx,ecx
  call tcp_send_segment
 .stop:
- ; Preserve timeout/reset state for diagnosis.
- cmp byte [tcp_state],5
- je .disable
+ ; FIX: preserve peer FIN as well as reset/timeout for diagnosis.
+ cmp byte [tcp_state],3
+ jae .disable
  mov byte [tcp_state],4
 .disable:
  mov eax,8

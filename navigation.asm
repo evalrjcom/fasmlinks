@@ -16,6 +16,7 @@ nav_commit:
  mov ecx,73
  rep movsb
  mov byte [nav_search],0
+ mov byte [nav_page_valid],0
  mov dword [nav_link_count],0
  popad
  ret
@@ -27,6 +28,8 @@ nav_loading:
  mov byte [nav_loading_flag],1
  mov byte [nav_view],0
  mov dword [http_stored],0
+ mov dword [render_page],0
+nav_loading_screen:
  mov edi,0b8000h+160*4
  mov ecx,80*20
  mov ax,1f20h
@@ -52,18 +55,36 @@ nav_poll:
  je .done
  cmp byte [stream_tls_probe],1
  je .done
+ ; FIX: wait until the user leaves the URL editor/link chooser. Do not overwrite diagnostics.
+ cmp byte [url_editing],1
+ je .done
+ cmp byte [nav_choosing],1
+ je .done
  mov byte [nav_loading_flag],0
- ; Reuse the existing renderer's jump to main only when no return address remains.
- cmp dword [http_stored],0
+ cmp dword [http_stored],12
+ jb .failed
+ cmp dword [HTTP_BUFFER],50545448h
+ jne .failed
+ mov byte [nav_page_valid],1
+ cmp byte [diagnostic_mode],1
  je .done
  pop eax
  jmp text_view
+.failed:
+ mov byte [nav_page_valid],0
+ cmp byte [diagnostic_mode],1
+ je .done
+ pop eax
+ jmp nav_failed_screen
 .cancel:
  mov byte [nav_loading_flag],0
 .done:
  ret
 nav_reload:
  mov esi,nav_current
+ cmp byte [esi],0
+ je main
+ mov byte [nav_no_history],1
  jmp nav_reopen
 nav_back:
  mov esi,nav_previous
@@ -84,6 +105,7 @@ nav_reopen:
 .submit:
  mov [url_len],cl
  mov byte [url_editing],1
+ mov byte [nav_search],0
  jmp url_submit
 nav_search_open:
  mov byte [nav_search],1
@@ -343,6 +365,8 @@ nav_store_link:
  popad
  ret
 nav_links_view:
+ cmp byte [nav_page_valid],1
+ jne nav_failed_screen
  cmp byte [diagnostic_mode],1
  je .keep_diag
  call browser_chrome
@@ -398,6 +422,7 @@ nav_search_tmp rb 38
 nav_links rb 9*73
 nav_link_count dd 0
 nav_attr_start dd 0
+nav_page_valid db 0
 nav_no_history db 0
 nav_search db 0
 nav_view db 0
@@ -417,3 +442,71 @@ nav_shift_keys:
  db 'Q','W','E','R','T','Y','U','I','O','P',0,0,0,0
  db 'A','S','D','F','G','H','J','K','L',':',0,0,0,0
  db 'Z','X','C','V','B','N','M',0,0,'?',0,0,0,0,0,0,0,0
+
+; FIX: shared diagnostic capture is not a browser document.
+nav_invalidate:
+ mov byte [nav_page_valid],0
+ mov byte [nav_loading_flag],0
+ mov dword [nav_link_count],0
+ mov byte [nav_choosing],0
+ ret
+nav_failed_screen:
+ call browser_chrome
+ mov edi,0b8000h+160*4
+ mov esi,nav_failure_msg
+ call print
+ mov esi,nav_current
+ call print
+ jmp main
+nav_failure_msg db 'No browser document available.',10,'F2 Open a URL or F5 retry the previous request.',10,10,0
+
+; Actual guest regression: reload retains history; diagnostics invalidate links.
+browser_selftest:
+ pushad
+ mov esi,nav_fixture_previous
+ mov edi,nav_previous
+ mov ecx,73
+ rep movsb
+ mov esi,nav_fixture_current
+ mov edi,url_input
+ mov ecx,73
+ rep movsb
+ mov byte [nav_no_history],1
+ call nav_commit
+ cmp byte [nav_previous],'p'
+ jne .bad
+ cmp byte [nav_current],'c'
+ jne .bad
+ cmp byte [nav_no_history],0
+ jne .bad
+ mov byte [nav_page_valid],1
+ mov dword [nav_link_count],1
+ call nav_invalidate
+ cmp byte [nav_page_valid],0
+ jne .bad
+ cmp dword [nav_link_count],0
+ jne .bad
+ mov esi,nav_test_pass
+ jmp .emit
+.bad:
+ mov esi,nav_test_fail
+.emit:
+ lodsb
+ test al,al
+ jz .reset
+ out 0e9h,al
+ jmp .emit
+.reset:
+ mov byte [nav_current],0
+ mov byte [nav_previous],0
+ mov byte [url_input],0
+ mov byte [nav_no_history],0
+ call nav_invalidate
+ popad
+ ret
+nav_fixture_previous db 'previous',0
+ times 64 db 0
+nav_fixture_current db 'current',0
+ times 65 db 0
+nav_test_pass db 'TEXTOS BROWSER SELFTEST PASS',10,0
+nav_test_fail db 'TEXTOS BROWSER SELFTEST FAIL',10,0
